@@ -1,0 +1,24 @@
+services:
+  dashboard:
+    build: .
+    ports: ["8080:8080"]
+    env_file: .env
+    environment:
+      ADL_DATA_DIR: /data
+    volumes:
+      - parts-data:/data
+      - ${HOME}/.aws:/root/.aws:ro   # local credentials; drop this on ECS/EC2 and use a task role
+
+  mcp:
+    build: .
+    command: ["adl-mcp", "--transport", "http", "--host", "0.0.0.0", "--port", "8765", "--allowed-host", "localhost"]
+    ports: ["8765:8765"]
+    env_file: .env
+    environment:
+      ADL_DATA_DIR: /data
+    volumes:
+      - parts-data:/data
+      - ${HOME}/.aws:/root/.aws:ro
+
+volumes:
+  parts-data:
