@@ -1,0 +1,12 @@
+data/
+samples/
+.env
+__pycache__/
+.pytest_cache/
+*.egg-info/
+.venv/
+data-offline/
+infra/.terraform/
+infra/*.tfstate*
+infra/.terraform.lock.hcl
+.ruff_cache/
