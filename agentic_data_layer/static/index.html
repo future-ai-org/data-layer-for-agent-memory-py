@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic Data Layer</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f6f6f3; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e3e2dc;
+    --accent: #2f5d50; --accent-soft: #e4eeea; --warn: #9a5b00; --warn-soft: #fbf0dc; --bad: #a33a2b; --bad-soft: #f8e3df;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161615; --panel: #1f1f1d; --ink: #ecebe6; --muted: #9b9a93; --line: #34332f;
+      --accent: #7fb8a6; --accent-soft: #24342f; --warn: #e0a64a; --warn-soft: #3a2f1d; --bad: #e8806f; --bad-soft: #3b2420; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .chip { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+  .chip b { color: var(--ink); font-weight: 600; }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding: 20px 24px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .panel > h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; padding: 12px 14px 8px; font-weight: 600; }
+  #drop { margin: 0 14px 14px; border: 1.5px dashed var(--line); border-radius: 8px; padding: 22px 12px; text-align: center; color: var(--muted); cursor: pointer; transition: .15s; }
+  #drop.over, #drop:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+  #drop strong { display: block; color: var(--ink); font-weight: 600; margin-bottom: 4px; }
+  #drop small { display: block; margin-top: 6px; font-size: 11.5px; }
+  #docs { list-style: none; margin: 0; padding: 0 6px 8px; max-height: calc(100vh - 330px); overflow: auto; }
+  #docs li { padding: 9px 10px; border-radius: 7px; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+  #docs li:hover { background: var(--bg); }
+  #docs li.sel { background: var(--accent-soft); }
+  .fname { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; align-self: center; font-weight: 600; }
+  .b-done { background: var(--accent-soft); color: var(--accent); }
+  .b-processing, .b-queued { background: var(--warn-soft); color: var(--warn); }
+  .b-failed { background: var(--bad-soft); color: var(--bad); }
+  .bar { grid-column: 1 / -1; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+  .bar > i { display: block; height: 100%; background: var(--warn); transition: width .4s; }
+  .empty { color: var(--muted); padding: 10px 14px 16px; font-size: 13px; }
+  .searchbar { display: flex; gap: 8px; padding: 14px; border-bottom: 1px solid var(--line); align-items: center; }
+  .searchbar input[type=search] { flex: 1; font: inherit; font-size: 15px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+  .searchbar input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .searchbar label { font-size: 12.5px; color: var(--muted); display: flex; gap: 5px; align-items: center; white-space: nowrap; }
+  button, .btn { font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; text-decoration: none; }
+  button:hover, .btn:hover { border-color: var(--accent); }
+  button.danger:hover { border-color: var(--bad); color: var(--bad); }
+  .dochead { padding: 14px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; }
+  .dochead h3 { margin: 0; font-size: 16px; word-break: break-all; }
+  .dochead .actions { display: flex; gap: 6px; align-items: start; }
+  .dochead p { margin: 0; grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+  .dochead .err { color: var(--bad); }
+  .dochead .note { color: var(--warn); }
+  .section-title { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 14px 14px 6px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 7px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: var(--bg); }
+  td.pn { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td .sub { color: var(--muted); font-size: 12px; }
+  .tablewrap { max-height: calc(100vh - 290px); overflow: auto; }
+  .tag { font-size: 11px; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 0 5px; margin-right: 3px; white-space: nowrap; }
+  .passages { padding: 0 14px 14px; }
+  .passage { border-left: 3px solid var(--line); padding: 4px 10px; margin: 8px 0; font-size: 13px; }
+  .passage .src { color: var(--muted); font-size: 12px; }
+  .passage mark { background: var(--warn-soft); color: inherit; padding: 0 1px; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; width: min(620px, 92vw); background: var(--panel); color: var(--ink); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog .inner { padding: 18px 20px; }
+  dialog h3 { margin: 0 0 4px; font-size: 17px; }
+  dialog dl { display: grid; grid-template-columns: 170px 1fr; gap: 6px 12px; margin: 14px 0; font-size: 13px; }
+  dialog dt { color: var(--muted); }
+  dialog dd { margin: 0; word-break: break-word; }
+  dialog blockquote { margin: 10px 0 0; padding: 8px 12px; background: var(--bg); border-radius: 6px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; }
+  .entities { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 6px; }
+  .entity { font-size: 13px; padding: 4px 10px; border-radius: 999px; }
+  .entity .kind { color: var(--muted); font-size: 11.5px; margin-right: 4px; }
+  .entityhead { padding: 14px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .entityhead h3 { margin: 0; font-size: 16px; }
+  .entityhead label { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; margin-left: auto; }
+  .entityhead input { font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+  .fact { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+  .ev-start { color: var(--accent); } .ev-end { color: var(--bad); }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agentic Data Layer</h1>
+  <div class="chips" id="chips"></div>
+</header>
+<main>
+  <aside class="panel">
+    <h2>Upload</h2>
+    <div id="drop" tabindex="0" role="button" aria-label="Upload files">
+      <strong>Drop files here or click to choose</strong>
+      Each file is stored, split into chunks and read by Bedrock.
+      <small id="supported"></small>
+    </div>
+    <input type="file" id="file" multiple hidden>
+    <h2>Documents</h2>
+    <ul id="docs"></ul>
+    <div class="empty" id="docs-empty" hidden>No documents yet.</div>
+  </aside>
+
+  <section class="panel">
+    <form class="searchbar" id="searchform">
+      <input type="search" id="q" placeholder="Search parts, assemblies, companies: number, name, spec…" autocomplete="off">
+      <label><input type="checkbox" id="scope"> only this document</label>
+    </form>
+    <div id="view"></div>
+  </section>
+</main>
+
+<dialog id="detail"><div class="inner" id="detail-body"></div></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = v => v == null ? "" : String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmtQty = (q, u) => q == null ? "" : `${Number.isInteger(q) ? q : +q.toFixed(3)}${u ? " " + esc(u) : ""}`;
+const fmtSize = b => b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
+const where = p => p.page != null ? `p. ${p.page}` : esc(p.locator || "");
+
+let docs = [], selected = null, pollTimer = null, lastQuery = "";
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2600); }
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) {
+    const body = await r.text();
+    let msg = body || r.statusText;
+    try { msg = JSON.parse(body).detail || msg; } catch {}
+    throw new Error(msg);
+  }
+  return r.json();
+}
+const attempt = fn => async () => { try { await fn(); } catch (e) { toast(e.message); } };
+
+async function loadConfig() {
+  const c = await api("/api/config");
+  $("#chips").innerHTML =
+    (c.stub ? `<span class="chip warn">offline stub extractor (no Bedrock)</span>` : `<span class="chip">model <b>${esc(c.model_id)}</b></span>`) +
+    `<span class="chip">embeddings <b>${c.embeddings ? "on" : "off"}</b></span>` +
+    `<span class="chip">storage <b>${esc(c.storage)}</b></span>` +
+    (c.region ? `<span class="chip">region <b>${esc(c.region)}</b></span>` : "");
+  $("#supported").textContent = c.supported.map(s => "." + s).join(" ") + ` · up to ${c.max_upload_mb} MB`;
+  $("#file").accept = c.supported.map(s => "." + s).join(",");
+}
+
+async function loadDocs() {
+  docs = await api("/api/documents");
+  renderDocs();
+  const busy = docs.some(d => d.status === "queued" || d.status === "processing");
+  clearTimeout(pollTimer);
+  if (busy) pollTimer = setTimeout(async () => { await loadDocs(); if (selected && !lastQuery) refreshSelected(); }, 1500);
+}
+
+function renderDocs() {
+  $("#docs-empty").hidden = docs.length > 0;
+  $("#docs").innerHTML = docs.map(d => {
+    const busy = d.status === "queued" || d.status === "processing";
+    const pct = d.progress_total ? Math.round(100 * d.progress_done / d.progress_total) : 4;
+    const meta = d.status === "done" ? `${d.part_count} parts · ${fmtSize(d.size_bytes)}`
+      : d.status === "failed" ? "processing failed"
+      : d.progress_total ? `Bedrock: chunk ${d.progress_done} of ${d.progress_total}` : "waiting…";
+    return `<li data-id="${d.id}" class="${selected === d.id ? "sel" : ""}">
+      <span class="fname" title="${esc(d.filename)}">${esc(d.filename)}</span>
+      <span class="badge b-${d.status}">${d.status}</span>
+      <span class="meta">${meta}</span>
+      ${busy ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ""}
+    </li>`;
+  }).join("");
+}
+
+$("#docs").addEventListener("click", e => {
+  const li = e.target.closest("li"); if (!li) return;
+  selected = li.dataset.id; renderDocs();
+  $("#q").value = ""; lastQuery = "";
+  refreshSelected();
+});
+
+async function refreshSelected() {
+  if (!selected) return renderWelcome();
+  const [doc, parts] = await Promise.all([api(`/api/documents/${selected}`), api(`/api/documents/${selected}/parts?limit=2000`)]);
+  const busy = doc.status === "queued" || doc.status === "processing";
+  $("#view").innerHTML = `
+    <div class="dochead">
+      <h3>${esc(doc.filename)}</h3>
+      <div class="actions">
+        ${doc.status === "done" ? `<a class="btn" href="/api/documents/${doc.id}/parts.csv">Export CSV</a>` : ""}
+        <button id="reproc" ${busy ? "disabled" : ""}>Reprocess</button>
+        <button id="del" class="danger" ${busy ? "disabled" : ""}>Delete</button>
+      </div>
+      <p>${[doc.document_type, fmtSize(doc.size_bytes), doc.model_id && "model " + esc(doc.model_id), "id " + doc.id].filter(Boolean).map(esc).join(" · ")}</p>
+      ${doc.summary ? `<p>${esc(doc.summary)}</p>` : ""}
+      ${doc.error ? `<p class="${doc.status === "failed" ? "err" : "note"}">${esc(doc.error)}</p>` : ""}
+    </div>
+    ${busy ? `<div class="empty">Bedrock is reading this document${doc.progress_total ? ` (chunk ${doc.progress_done} of ${doc.progress_total})` : ""}…</div>`
+      : parts.length ? partsTable(parts, false) : `<div class="empty">No parts were found in this document.</div>`}`;
+  $("#reproc").onclick = attempt(async () => {
+    await api(`/api/documents/${doc.id}/reprocess`, { method: "POST" }); toast("Reprocessing"); loadDocs(); refreshSelected();
+  });
+  $("#del").onclick = attempt(async () => {
+    if (!confirm(`Delete ${doc.filename}? Its facts are retracted from now on; history keeps what it said.`)) return;
+    await api(`/api/documents/${doc.id}`, { method: "DELETE" }); selected = null; toast("Deleted"); loadDocs(); renderWelcome();
+  });
+  bindRows(parts);
+}
+
+function partsTable(parts, withDoc) {
+  return `<div class="tablewrap"><table>
+    <thead><tr><th>Part number</th><th>Name</th><th>Manufacturer</th><th style="text-align:right">Qty</th><th>Where</th>${withDoc ? "<th>Document</th><th>Match</th>" : ""}</tr></thead>
+    <tbody>${parts.map((p, i) => `<tr data-i="${i}">
+      <td class="pn">${esc(p.part_number) || "<span class='sub'>—</span>"}</td>
+      <td>${esc(p.name)}${p.description && p.description !== p.name ? `<div class="sub">${esc(p.description).slice(0, 140)}</div>` : ""}</td>
+      <td>${esc(p.manufacturer)}${p.manufacturer_part_number ? `<div class="sub pn">${esc(p.manufacturer_part_number)}</div>` : ""}</td>
+      <td class="num">${fmtQty(p.quantity, p.unit)}</td>
+      <td class="sub">${where(p)}</td>
+      ${withDoc ? `<td class="sub">${esc(p.filename)}</td><td>${(p.matched_on || []).map(m => `<span class="tag">${esc(m)}</span>`).join("")}</td>` : ""}
+    </tr>`).join("")}</tbody></table></div>`;
+}
+
+function bindRows(parts) {
+  document.querySelectorAll("#view tbody tr").forEach(tr => tr.onclick = () => showPart(parts[+tr.dataset.i]));
+}
+
+function showPart(p) {
+  const rows = [["Part number", p.part_number], ["Description", p.description], ["Manufacturer", p.manufacturer],
+    ["Manufacturer part no.", p.manufacturer_part_number], ["Quantity", fmtQty(p.quantity, p.unit)], ["Where", where(p)], ["Document", p.filename], ["Part id", p.id],
+    ...Object.entries(p.attributes || {})].filter(([, v]) => v !== null && v !== undefined && v !== "");
+  $("#detail-body").innerHTML = `<h3>${esc(p.name)}</h3>
+    <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+    ${p.evidence ? `<div class="sub">From the source:</div><blockquote>${esc(p.evidence)}</blockquote>` : ""}
+    <p style="text-align:right;margin:14px 0 0"><button onclick="detail.close()">Close</button></p>`;
+  $("#detail").showModal();
+}
+$("#detail").addEventListener("click", e => { if (e.target.id === "detail") e.target.close(); });
+
+function renderWelcome() {
+  $("#view").innerHTML = `<div class="empty" style="padding:24px 14px">
+    Upload a parts list, BOM, catalog, datasheet, drawing or invoice. When Bedrock has read it, search here across every document,
+    or select a document to see all its parts. Search for an assembly or company (e.g. <code>BP-7</code>) to walk its facts through time
+    and open the evidence behind each one.<br><br>The same index is searchable from any MCP client through the <code>agentic-data-layer</code> MCP server.</div>`;
+}
+
+let searchTimer;
+$("#q").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 220); });
+$("#scope").addEventListener("change", runSearch);
+$("#searchform").addEventListener("submit", e => { e.preventDefault(); runSearch(); });
+
+async function runSearch() {
+  const q = $("#q").value.trim(); lastQuery = q;
+  if (!q) return selected ? refreshSelected() : renderWelcome();
+  const params = new URLSearchParams({ q, limit: 50 });
+  if ($("#scope").checked && selected) params.set("document_id", selected);
+  const [res, ents] = await Promise.all([api(`/api/search?${params}`), api(`/api/entities?${new URLSearchParams({ q, limit: 8 })}`)]);
+  if (q !== lastQuery) return;
+  const linked = ents.filter(e => e.degree > 0 && e.kind !== "document");
+  $("#view").innerHTML = `
+    ${linked.length ? `<div class="section-title">In the data layer</div><div class="entities">${linked.map(e =>
+      `<button class="entity" data-id="${e.id}"><span class="kind">${esc(e.kind)}</span>${esc(e.name)}</button>`).join("")}</div>` : ""}
+    <div class="section-title">${res.parts.length} part${res.parts.length === 1 ? "" : "s"} matching “${esc(q)}”</div>
+    ${res.parts.length ? partsTable(res.parts, true) : `<div class="empty">No parts match. Try fewer words or part of a number.</div>`}
+    ${res.passages.length ? `<div class="section-title">In the text</div><div class="passages">${res.passages.map(ps => `
+      <div class="passage"><div class="src">${esc(ps.filename)} · ${ps.page != null ? "page " + ps.page : esc(ps.locator)}</div>
+      ${esc(ps.snippet).replace(/«/g, "<mark>").replace(/»/g, "</mark>")}</div>`).join("")}</div>` : ""}`;
+  bindRows(res.parts);
+  document.querySelectorAll("#view .entity").forEach(b => b.onclick = attempt(() => showEntity(+b.dataset.id)));
+}
+
+// ---- the data layer: what was true about an entity on a date, and why we think so ----------
+const fact = l => `${esc(l.src.name)} <b>-${esc(l.rel)}-></b> ${esc(l.dst.name)}${l.props && l.props.quantity != null ? ` ×${fmtQty(l.props.quantity, l.props.unit)}` : ""}`;
+const source = l => l.filename ? `${esc(l.filename)}${l.page != null ? " p. " + l.page : ""}` : "";
+
+async function showEntity(id, asOf) {
+  const timeline = await api(`/api/entities/${id}/timeline`);
+  const day = asOf || new Date().toISOString().slice(0, 10);
+  const state = await api(`/api/entities/${id}/walk?as_of=${day}`);
+  const e = state.entity;
+  $("#view").innerHTML = `
+    <div class="entityhead">
+      <h3><span class="sub">${esc(e.kind)}</span> ${esc(e.name)}</h3>
+      <label>true on <input type="date" id="asof" value="${day}"></label>
+    </div>
+    <div class="section-title">${state.links.length} fact${state.links.length === 1 ? "" : "s"} true on ${day}</div>
+    ${state.links.length ? `<div class="tablewrap"><table><thead><tr><th>Fact</th><th>Since</th><th>Until</th><th>Source</th></tr></thead>
+      <tbody>${state.links.map((l, i) => `<tr data-link="${l.id}"><td class="fact">${fact(l)}</td><td class="sub">${l.valid_from}</td>
+        <td class="sub">${l.valid_to || ""}</td><td class="sub">${source(l)}</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="empty">Nothing was true about it on that date.</div>`}
+    <div class="section-title">Timeline</div>
+    <div class="tablewrap"><table><thead><tr><th>Date</th><th></th><th>Fact</th><th>Source</th></tr></thead>
+      <tbody>${timeline.map(ev => `<tr data-link="${ev.link.id}" data-date="${ev.date}"><td class="sub">${ev.date}</td>
+        <td class="${ev.event === "starts" ? "ev-start" : "ev-end"}">${ev.event}</td><td class="fact">${fact(ev.link)}</td>
+        <td class="sub">${source(ev.link)}</td></tr>`).join("")}</tbody></table></div>`;
+  $("#asof").onchange = attempt(() => showEntity(id, $("#asof").value));
+  document.querySelectorAll("#view tr[data-link]").forEach(tr => tr.onclick = attempt(() => showEvidence(+tr.dataset.link)));
+}
+
+async function showEvidence(linkId) {
+  const ev = await api(`/api/links/${linkId}/evidence`);
+  const rows = [["Valid", `${ev.valid_from} → ${ev.valid_to || "now"}`], ["Recorded", ev.recorded_at], ["Retracted", ev.retracted_at],
+    ["Source", source(ev)], ["Method", ev.method], ["Model", ev.arrival && ev.arrival.model_id], ["Prompt version", ev.arrival && ev.arrival.prompt_version],
+    ...Object.entries(ev.part || {}).filter(([k]) => k !== "id").map(([k, v]) => ["Part " + k.replace(/_/g, " "), v])]
+    .filter(([, v]) => v !== null && v !== undefined && v !== "");
+  $("#detail-body").innerHTML = `<h3 class="fact">${fact(ev)}</h3>
+    <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${k === "Source" ? v : esc(v)}</dd>`).join("")}</dl>
+    ${ev.evidence ? `<div class="sub">Evidence:</div><blockquote>${esc(ev.evidence)}</blockquote>` : ""}
+    ${ev.page_text ? `<details><summary class="sub">Page text</summary><blockquote>${esc(ev.page_text)}</blockquote></details>` : ""}
+    <p style="text-align:right;margin:14px 0 0"><button onclick="detail.close()">Close</button></p>`;
+  $("#detail").showModal();
+}
+
+// Uploads
+const drop = $("#drop");
+drop.onclick = () => $("#file").click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") $("#file").click(); };
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => upload(e.dataTransfer.files));
+$("#file").onchange = e => { upload(e.target.files); e.target.value = ""; };
+
+async function upload(files) {
+  if (!files.length) return;
+  const fd = new FormData();
+  for (const f of files) fd.append("files", f);
+  try {
+    const res = await api("/api/documents", { method: "POST", body: fd });
+    const errs = res.filter(r => r.error), dups = res.filter(r => r.duplicate && !r.reprocessing), retried = res.filter(r => r.reprocessing);
+    if (errs.length) toast(errs.map(e => `${e.filename}: ${e.error}`).join(" · "));
+    else if (retried.length) toast(`${retried.length} already uploaded, processing it again`);
+    else if (dups.length) toast(`${dups.length} already uploaded, showing the existing document`);
+    else toast(`Uploaded ${res.length} file${res.length > 1 ? "s" : ""}`);
+    const first = res.find(r => r.document_id);
+    if (first) { selected = first.document_id; $("#q").value = ""; lastQuery = ""; }
+    await loadDocs(); refreshSelected();
+  } catch (e) { toast("Upload failed: " + e.message); }
+}
+
+loadConfig(); loadDocs(); renderWelcome();
+</script>
+</body>
+</html>

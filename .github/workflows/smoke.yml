@@ -1,0 +1,60 @@
+name: smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Bedrock is stubbed: no AWS credentials or network APIs. The token is a throwaway for this job only.
+      ADL_BEDROCK_STUB: "1"
+      ADL_MCP_TOKEN: smoke-test-token
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -t adl:smoke .
+      - name: Start the dashboard and the MCP server and check they answer
+        run: |
+          set -euo pipefail
+          docker run -d --name adl-dashboard -e ADL_BEDROCK_STUB -p 127.0.0.1:18080:8011 adl:smoke
+          docker run -d --name adl-mcp -e ADL_BEDROCK_STUB -e ADL_MCP_TOKEN -p 127.0.0.1:18765:8765 adl:smoke \
+            adl-mcp --transport http --host 0.0.0.0 --port 8765 --allowed-host localhost
+          trap 'docker logs adl-dashboard || true; docker logs adl-mcp || true; docker rm -f adl-dashboard adl-mcp >/dev/null 2>&1 || true' EXIT
+          expect() {
+            local name="$1" want="$2" body="$3"
+            if ! grep -qF -- "$want" <<<"$body"; then
+              echo "::error::$name: response does not contain '$want'"; echo "$body"; exit 1
+            fi
+            echo "ok   $name contains '$want'"
+          }
+          dash=http://127.0.0.1:18080
+          for _ in $(seq 1 60); do
+            curl -fs -o /dev/null "$dash/healthz" && break
+            sleep 1
+          done
+          expect /healthz       '"ok":true'                         "$(curl -fsS --max-time 10 "$dash/healthz")"
+          expect /              '<title>Agentic Data Layer</title>' "$(curl -fsS --max-time 10 "$dash/")"
+          expect /api/config    '"stub":true'                       "$(curl -fsS --max-time 10 "$dash/api/config")"
+          expect /api/documents '['                                 "$(curl -fsS --max-time 10 "$dash/api/documents")"
+          mcp=http://localhost:18765/mcp
+          for _ in $(seq 1 30); do
+            curl -s -o /dev/null "$mcp" && break
+            sleep 1
+          done
+          init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}'
+          code="$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -X POST "$mcp" \
+            -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d "$init")"
+          test "$code" = 401 || { echo "::error::MCP without a token answered HTTP $code, wanted 401"; exit 1; }
+          echo "ok   MCP without a token -> 401"
+          expect "MCP initialize" '"serverInfo"' "$(curl -fsS --max-time 10 -X POST "$mcp" \
+            -H "Authorization: Bearer $ADL_MCP_TOKEN" \
+            -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d "$init")"
