@@ -5,7 +5,7 @@
 <p align="center">
   <img src="diagrams/data_layer_1.webp" alt="End-to-end ingestion flow from source upload through parsing and serving" width="1000">
 </p>
-<p align="center"><em>End-to-end ingestion from source upload through parsing, chunking, and serving.</em></p>
+<p align="center"><em><a href="https://marina.nullstar.fun/blog/idea_documents_to_agents.html">Check out my blog post about this project.</em></p>
 
 <br>
 
